@@ -22,7 +22,7 @@ fn answer_events(answer: &str) -> Vec<Value> {
 }
 
 fn task(account: &str, state: &str) -> Value {
-    json!({"account_id":account,"question_id":"candy","state":state,"result":null,"note":null})
+    json!({"account_id":account,"question_id":"fingerprint-v1","state":state,"result":null,"note":null})
 }
 
 fn job(status: &str, tasks: Vec<Value>) -> Value {
@@ -74,18 +74,30 @@ async fn reconcile_runs_tasks_and_finishes() {
     assert_eq!(job["status"], "finished");
     assert!(job["finished_at_ms"].is_u64());
     assert_eq!(job["tasks"][0]["state"], "done");
-    assert_eq!(job["tasks"][0]["result"]["verdict"], "normal");
+    assert_eq!(job["tasks"][0]["result"]["verdict"], "failed");
     assert_eq!(job["tasks"][0]["result"]["saved"], true);
     assert_eq!(job["tasks"][1]["result"]["verdict"], "failed");
     let saved = host.state.get("results", "a").unwrap();
     assert_eq!(saved["items"][0]["id"], job["tasks"][0]["result"]["id"]);
     assert_eq!(saved["items"][0]["key_name"], "主 Key");
+    assert_eq!(
+        saved["items"][0]["fingerprint"]["samples"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        saved["items"][0]["fingerprint"]["analysis"]["decision"],
+        "unscorable"
+    );
+    assert!(saved["items"][0]["fingerprint"]["analysis"]["probability"].is_null());
 
     let request: ModelExecuteRequest = serde_json::from_value(host.executed[0].clone()).unwrap();
     assert_eq!(request.account_id.as_deref(), Some("a"));
     assert_eq!(request.client_key_id.as_deref(), Some("key_1"));
     assert_eq!(request.model, "gpt-6-astra");
-    assert_eq!(host.executed.len(), 2);
+    assert_eq!(host.executed.len(), 6);
 }
 
 #[tokio::test]
@@ -101,7 +113,7 @@ async fn reconcile_marks_leftover_running_as_interrupted() {
         "检测被中断：插件停用、升级或宿主重启"
     );
     assert_eq!(job["tasks"][1]["state"], "done");
-    assert_eq!(host.count("host.model.execute_stream"), 1);
+    assert_eq!(host.count("host.model.execute_stream"), 3);
     assert_eq!(job["status"], "finished");
 }
 
@@ -133,11 +145,11 @@ async fn reconcile_skips_unavailable_account_without_model_call() {
         "账号不存在、已停用或不是 OpenAI 账号"
     );
     assert_eq!(job["tasks"][1]["state"], "done");
-    assert_eq!(host.executed.len(), 1);
+    assert_eq!(host.executed.len(), 3);
 }
 
 #[tokio::test]
-async fn reconcile_skips_disabled_question() {
+async fn reconcile_skips_legacy_reasoning_tasks() {
     let mut host = host(job("running", vec![task("a", "pending")]));
     host.state = StateStore::default()
         .with("jobs", "current", job("running", vec![task("a", "pending")]))
@@ -146,6 +158,9 @@ async fn reconcile_skips_disabled_question() {
             "bank",
             json!({"items":[{"id":"candy","name":"糖果配对","prompt":"x","expected":"21","match":"exact","enabled":false,"builtin":true}]}),
         );
+    let mut legacy = job("running", vec![task("a", "pending")]);
+    legacy["tasks"][0]["question_id"] = json!("candy");
+    host.state = StateStore::default().with("jobs", "current", legacy);
     let job = reconcile(&mut host).await;
     assert_eq!(job["tasks"][0]["state"], "skipped");
     assert_eq!(job["tasks"][0]["note"], "题目不存在或已停用");
@@ -173,7 +188,7 @@ async fn reconcile_parses_websocket_payloads() {
     host.streams
         .insert("a".to_owned(), (2, ws_batch(answer_events("21"))));
     let job = reconcile(&mut host).await;
-    assert_eq!(job["tasks"][0]["result"]["verdict"], "normal");
+    assert_eq!(job["tasks"][0]["result"]["verdict"], "failed");
 }
 
 #[tokio::test]

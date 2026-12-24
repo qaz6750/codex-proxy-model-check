@@ -12,6 +12,7 @@ name = "plugin"
 path = "tests/main.rs"
 
 [dependencies]
+lmfpd = { package = "lmfpd-offline", path = "vendor/lmfpd" }
 gateway-plugin-sdk = { git = "https://github.com/zyycn/codex-proxy-rs.git", rev = "8c8618aa0f841638262262e3338c115bc075f125", features = ["io"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.150"

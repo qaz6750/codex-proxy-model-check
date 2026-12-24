@@ -17,10 +17,10 @@ import { applyTheme, createTheme } from '@codex-proxy/ui/theme'
 // 仅供 `pnpm dev` 独立预览：模拟宿主桥、插件接口与后台执行，生产构建不会安装。
 const encoder = new TextEncoder()
 const candy: Question = {
-  id: 'candy',
-  name: '糖果配对',
-  prompt: '（预览数据）糖果配对题面',
-  expected: '21',
+  id: 'fingerprint-v1',
+  name: 'Dubias 模型指纹（三组采样）',
+  prompt: '（预览数据）数字采样',
+  expected: '',
   match: 'exact',
   enabled: true,
   builtin: true,
@@ -38,7 +38,7 @@ const results = new Map<string, CheckResult[]>()
 let bank: QuestionBank = { version: null, items: [candy] }
 let job: Job | null = null
 let sequence = 0
-const STORAGE_KEY = 'intelligence-check-preview'
+const STORAGE_KEY = 'fingerprint-check-preview-v1'
 
 // 模拟"插件后台"：状态存入 sessionStorage，刷新页面后任务继续推进。
 function persist() {
@@ -80,6 +80,30 @@ function finishTask(current: Job, index: number) {
   const question = bank.items.find(item => item.id === task.question_id) ?? candy
   sequence += 1
   const result: CheckResult = {
+    fingerprint: verdict === 'error'
+      ? null
+      : {
+          reference_built_at: '模拟参考库',
+          analysis: {
+            decision: verdict === 'normal' ? 'scored' : 'unscorable',
+            prediction_name: verdict === 'normal' ? '模拟候选模型' : '',
+            family_prediction_name: verdict === 'normal' ? '模拟模型家族' : '',
+            used_outputs: verdict === 'normal' ? 3 : 0,
+            probability: verdict === 'normal' ? 0.82 : null,
+            probability_status: verdict === 'normal' ? 'reference_calibrated' : 'unavailable',
+            evidence: { reason: '仅用于界面预览，不代表真实检测结果。' },
+            results: verdict === 'normal' ? [{ model: 'demo', display_name: '模拟候选模型', family_name: '模拟模型家族', score: 1.5, probability: 0.82 }] : [],
+          },
+          samples: Array.from({ length: 3 }, (_, index) => ({
+            prompt: '（模拟）请生成 300 个 1 到 355 的整数。',
+            expected_count: 300,
+            parsed_count: verdict === 'normal' ? 300 : 1,
+            answer: '（模拟数字采样）',
+            response_model: current.model,
+            request_id: `demo_${sequence}_${index}`,
+            error: null,
+          })),
+        },
     id: `r${Date.now()}_${sequence}`,
     created_at_ms: Date.now(),
     account_id: task.account_id,

@@ -42,7 +42,32 @@ export interface Bootstrap {
   job: Job | null
 }
 
+export interface FingerprintAnalysis {
+  decision: 'scored' | 'partial' | 'unscorable' | 'not_model'
+  prediction_name: string
+  family_prediction_name: string
+  used_outputs: number
+  probability: number | null
+  probability_status: string
+  evidence: { reason: string }
+  results: { model: string, display_name: string, family_name: string, score: number, probability: number | null }[]
+}
+export interface FingerprintReport {
+  reference_built_at: string
+  analysis: FingerprintAnalysis
+  samples: {
+    prompt: string
+    expected_count: number
+    parsed_count: number
+    answer: string
+    response_model: string | null
+    request_id: string | null
+    error: string | null
+  }[]
+}
+
 export interface CheckResult {
+  fingerprint?: FingerprintReport | null
   id: string
   created_at_ms: number
   account_id: string

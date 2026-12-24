@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import type { Recent, Verdict } from '@/api'
+import type { CheckResult, Recent } from '@/api'
 import { computed } from 'vue'
+import { matchLabels, modelMatch } from '@/utils/fingerprint'
 
 const props = defineProps<{
   recent: Recent[]
+  results?: CheckResult[]
 }>()
 
 const emit = defineEmits<{
@@ -11,39 +13,34 @@ const emit = defineEmits<{
 }>()
 
 const SLOTS = 20
-const labels: Record<Verdict, string> = { normal: '正常', failed: '未通过', error: '错误' }
-const colors: Record<Verdict, string> = {
-  normal: 'bg-z-success',
-  failed: 'bg-z-error',
-  error: 'bg-z-text-tertiary',
+const colors = {
+  match: 'bg-z-success',
+  mismatch: 'bg-z-error',
+  unknown: 'bg-z-text-tertiary',
 }
+const byId = computed(() => new Map(props.results?.map(item => [item.id, item]) ?? []))
 
-// 最新的结果在最右侧；不足 20 次时左侧用浅色占位。
-const cells = computed<(Recent | null)[]>(() => {
-  const items = props.recent.slice(0, SLOTS).reverse()
-  const padding = Array.from<Recent | null>({ length: SLOTS - items.length }).fill(null)
-  return [...padding, ...items]
-})
+// Only display actual history; avoid nineteen empty marks obscuring a single result.
+const cells = computed(() => props.recent.slice(0, SLOTS).reverse())
 
 function title(item: Recent) {
-  return `${labels[item.verdict]} · ${new Date(item.created_at_ms).toLocaleString('zh-CN')}`
+  return `${matchLabels[modelMatch(byId.value.get(item.id))]} · ${new Date(item.created_at_ms).toLocaleString('zh-CN')}`
 }
 </script>
 
 <template>
-  <div class="flex items-center gap-0.5" role="list" aria-label="最近 20 次检测结果">
+  <div class="flex flex-wrap items-center gap-1" role="list" aria-label="最近 20 次检测结果">
     <template v-for="(item, index) in cells" :key="item?.id ?? `empty-${index}`">
       <button
         v-if="item"
         type="button"
         role="listitem"
-        class="h-4 w-1.5 cursor-pointer rounded-sm transition-opacity hover:opacity-70"
-        :class="colors[item.verdict]"
+        class="size-3 cursor-pointer rounded-sm transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2"
+        :class="colors[modelMatch(byId.get(item.id))]"
         :title="title(item)"
         :aria-label="title(item)"
         @click="emit('open', item.id)"
       />
-      <span v-else role="listitem" class="h-4 w-1.5 rounded-sm bg-z-fill-secondary" aria-hidden="true" />
     </template>
   </div>
 </template>

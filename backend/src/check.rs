@@ -1,9 +1,8 @@
-//! 执行一次检测：显式指定账号与 Key 发起 Responses 请求，读完事件后判分。
+//! 每个账号执行三组 Dubias 采样，通过宿主 Responses 请求获取数字指纹。
 
 use crate::{
-    host_calls,
-    judge::passes,
-    now_ms,
+    fingerprint::{self, Sample},
+    host_calls, now_ms,
     questions::Question,
     responses::{Completion, complete},
     results::{CheckResult, Effort, Verdict, excerpt, new_id},
@@ -18,6 +17,8 @@ use tokio::time::Instant;
 
 /// 单题上限；宿主页面桥对一次管理请求最多等待 180 秒。
 pub(crate) const CHECK_TIMEOUT: Duration = Duration::from_secs(150);
+/// Three requests share a bounded round; stop takes effect after this round.
+pub(crate) const ROUND_TIMEOUT: Duration = Duration::from_secs(470);
 const MAXIMUM_STREAM_BYTES: usize = 1024 * 1024;
 const PROVIDER: &str = "openai";
 
@@ -83,17 +84,18 @@ where
     before(deadline, read).await
 }
 
-/// 执行并判分；宿主拒绝、上游失败与超时都记为"错误"，不影响通过率。
+/// 执行完整指纹采样轮次；部分成功仍交给离线评分器诊断。
 pub(crate) async fn run(host: &HostClient, target: Target<'_>) -> CheckResult {
     let created_at_ms = now_ms();
     let started = Instant::now();
-    let (request_id, outcome) = execute(host, &target).await;
+
     let question = target.question;
     let mut result = CheckResult {
+        fingerprint: None,
         id: new_id(created_at_ms),
         created_at_ms,
         account_id: target.account.account_id.clone(),
-        account_label: target.account_label,
+        account_label: target.account_label.clone(),
         key_id: target.key.id.clone(),
         key_name: target.key.name.clone(),
         model: target.model.to_owned(),
@@ -110,30 +112,84 @@ pub(crate) async fn run(host: &HostClient, target: Target<'_>) -> CheckResult {
         input_tokens: None,
         output_tokens: None,
         reasoning_tokens: None,
-        request_id,
+        request_id: None,
     };
-    match outcome {
-        Ok(completion) => {
-            result.verdict = if passes(&completion.answer, &question.expected, question.match_mode)
-            {
-                Verdict::Normal
-            } else {
+    if let Err(error) = fingerprint::detector() {
+        result.error = Some(excerpt(&error));
+        return result;
+    }
+    let challenges = match lmfpd::generate_challenges(3) {
+        Ok(challenges) => challenges,
+        Err(error) => {
+            result.error = Some(excerpt(&error.to_string()));
+            return result;
+        }
+    };
+    let deadline = Instant::now() + ROUND_TIMEOUT;
+    let mut samples = Vec::new();
+    for challenge in challenges {
+        let (request_id, outcome) = execute(host, &target, &challenge.prompt, deadline).await;
+        result.request_id = request_id.clone();
+        let mut sample = Sample {
+            prompt: challenge.prompt,
+            expected_count: challenge.expected_count,
+            parsed_count: 0,
+            answer: String::new(),
+            response_model: None,
+            request_id,
+            error: None,
+        };
+        match outcome {
+            Ok(completion) => {
+                sample.parsed_count = lmfpd::parse_numbers(&completion.answer).len();
+                // Score the original response so upstream diagnostics remain accurate.
+                sample.answer = completion.answer;
+                sample.response_model = completion.response_model.clone();
+                result.response_model = completion.response_model;
+                result.input_tokens = add_usage(result.input_tokens, completion.input_tokens);
+                result.output_tokens = add_usage(result.output_tokens, completion.output_tokens);
+                result.reasoning_tokens =
+                    add_usage(result.reasoning_tokens, completion.reasoning_tokens);
+            }
+            Err(message) => sample.error = Some(excerpt(&message)),
+        }
+        samples.push(sample);
+    }
+    match fingerprint::analyze(samples) {
+        Ok(report) => {
+            result.verdict = if report.analysis.results.is_empty() {
                 Verdict::Failed
+            } else {
+                Verdict::Normal
             };
-            result.answer_excerpt = excerpt(&completion.answer);
-            result.response_model = completion.response_model;
-            result.input_tokens = completion.input_tokens;
-            result.output_tokens = completion.output_tokens;
-            result.reasoning_tokens = completion.reasoning_tokens;
+            if report.samples.iter().all(|sample| sample.error.is_some()) {
+                result.verdict = Verdict::Error;
+                result.error = report
+                    .samples
+                    .iter()
+                    .find_map(|sample| sample.error.clone());
+            }
+            result.answer_excerpt = excerpt(&report.analysis.evidence.reason);
+            result.fingerprint = Some(report);
         }
         Err(message) => result.error = Some(excerpt(&message)),
     }
+    result.duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     result
+}
+
+fn add_usage(current: Option<u64>, next: Option<u64>) -> Option<u64> {
+    match (current, next) {
+        (None, None) => None,
+        (left, right) => Some(left.unwrap_or(0).saturating_add(right.unwrap_or(0))),
+    }
 }
 
 async fn execute(
     host: &HostClient,
     target: &Target<'_>,
+    prompt: &str,
+    round_deadline: Instant,
 ) -> (Option<String>, Result<Completion, String>) {
     let request = ModelExecuteRequest {
         client_key_id: Some(target.key.id.clone()),
@@ -144,9 +200,9 @@ async fn execute(
         account_id: Some(target.account.account_id.clone()),
         previous_response_id: None,
     };
-    let body = request_body(target.model, &target.question.prompt, target.effort);
+    let body = request_body(target.model, prompt, target.effort);
     // 宿主可能先在并发队列中等待再连接上游，这段时间同样计入单题上限。
-    let deadline = Instant::now() + CHECK_TIMEOUT;
+    let deadline = (Instant::now() + CHECK_TIMEOUT).min(round_deadline);
     let opened = before(deadline, async {
         host_calls::execute_stream(host, &request, &body)
             .await

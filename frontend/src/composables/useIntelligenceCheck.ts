@@ -1,4 +1,4 @@
-import type { Account, ClientKey, Effort, Job, QuestionBank } from '@/api'
+import type { Account, ClientKey, Effort, Job } from '@/api'
 import type { RowStatus } from '@/utils/jobs'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { getBootstrap, getJob, listModels, startJob, stopJob } from '@/api'
@@ -16,13 +16,12 @@ export function useIntelligenceCheck() {
   const loadError = ref<string | null>(null)
   const accounts = ref<Account[]>([])
   const keys = ref<ClientKey[]>([])
-  const bank = ref<QuestionBank>({ version: null, items: [] })
 
   const keyId = ref<string | null>(null)
   const models = ref<string[]>([])
   const modelsLoading = ref(false)
   const model = ref<string | null>(null)
-  const effort = ref<Effort | null>('high')
+  const effort = ref<Effort | null>(null)
   const selected = ref(new Set<string>())
 
   const job = ref<Job | null>(null)
@@ -71,7 +70,6 @@ export function useIntelligenceCheck() {
       const data = await getBootstrap()
       accounts.value = data.accounts
       keys.value = data.keys
-      bank.value = data.questions
       applyJob(data.job)
       const ids = new Set(data.accounts.map(account => account.id))
       selected.value = new Set([...selected.value].filter(id => ids.has(id)))
@@ -121,10 +119,6 @@ export function useIntelligenceCheck() {
     selected.value = new Set(checked ? accounts.value.map(account => account.id) : [])
   }
 
-  function setBank(next: QuestionBank) {
-    bank.value = next
-  }
-
   function startProblem(): string | null {
     if (!keyId.value)
       return '请选择用于计量的 Key'
@@ -132,8 +126,6 @@ export function useIntelligenceCheck() {
       return '请选择模型'
     if (selected.value.size === 0)
       return '请至少勾选一个账号'
-    if (!bank.value.items.some(question => question.enabled))
-      return '题库中没有启用的题目'
     return null
   }
 
@@ -176,7 +168,6 @@ export function useIntelligenceCheck() {
     loadError,
     accounts,
     keys,
-    bank,
     keyId,
     models,
     modelsLoading,
@@ -192,7 +183,6 @@ export function useIntelligenceCheck() {
     reload,
     toggle,
     toggleAll,
-    setBank,
     start,
     stop,
   }

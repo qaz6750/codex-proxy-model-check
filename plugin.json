@@ -1,10 +1,10 @@
 {
   "manifestVersion": 2,
   "name": "intelligence-check",
-  "displayName": "模型智力检测",
+  "displayName": "模型检测",
   "publisher": "shiceai",
   "version": "1.0.0",
-  "description": "按账号手动运行推理题（预置糖果题，支持自定义），判断账号模型是否降智",
+  "description": "参照 Dubias 数字分布指纹，按账号识别候选模型、模型家族及参考库内置信度",
   "license": "Apache-2.0",
   "engines": {
     "codex-proxy-rs": ">=3.37.0, <4.0.0"
@@ -25,7 +25,8 @@
   "resources": {
     "web/index.html": "text/html",
     "web/app.js": "text/javascript",
-    "web/app.css": "text/css"
+    "web/app.css": "text/css",
+    "licenses/DUBIAS-MIT.txt": "text/plain"
   },
   "state": [
     {
@@ -250,6 +251,12 @@
                     "null"
                   ],
                   "maxLength": 256
+                },
+                "fingerprint": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
                 }
               },
               "additionalProperties": false
@@ -260,7 +267,7 @@
       },
       "maximumRecords": 2000,
       "maximumBytes": 16777216,
-      "maximumValueBytes": 65536,
+      "maximumValueBytes": 262144,
       "migratesFrom": []
     },
     {

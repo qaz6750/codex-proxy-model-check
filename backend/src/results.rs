@@ -40,6 +40,9 @@ pub enum Effort {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CheckResult {
+    /// None for legacy reasoning-test records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<crate::fingerprint::Report>,
     pub id: String,
     pub created_at_ms: u64,
     pub account_id: String,
@@ -94,6 +97,13 @@ pub fn new_id(now_ms: u64) -> String {
 pub fn prepend(mut items: Vec<CheckResult>, result: CheckResult) -> Vec<CheckResult> {
     items.insert(0, result);
     items.truncate(KEEP);
+    // Stay within the host's 256 KiB per-record limit even for multilingual prompts.
+    while items.len() > 1
+        && serde_json::to_vec(&json!({ "items": &items }))
+            .map_or(true, |bytes| bytes.len() > 250 * 1024)
+    {
+        items.pop();
+    }
     items
 }
 
@@ -163,6 +173,7 @@ mod tests {
 
     fn sample(id: &str, created_at_ms: u64) -> CheckResult {
         CheckResult {
+            fingerprint: None,
             id: id.to_owned(),
             created_at_ms,
             account_id: "acct_1".to_owned(),
@@ -202,6 +213,17 @@ mod tests {
         assert_eq!(items[0].id, "new");
         assert_eq!(items[1].id, "r0");
         assert!(items.iter().all(|item| item.id != "r19"));
+    }
+
+    #[test]
+    fn history_respects_host_record_limit() {
+        let mut oversized = sample("large", 1);
+        oversized.answer_excerpt = "x".repeat(100_000);
+        let old = vec![oversized.clone(); 20];
+        let kept = prepend(old, oversized);
+        assert!(kept.len() < KEEP);
+        let bytes = serde_json::to_vec(&json!({ "items": kept })).unwrap();
+        assert!(bytes.len() <= 250 * 1024);
     }
 
     #[test]

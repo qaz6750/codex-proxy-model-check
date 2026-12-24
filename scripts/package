@@ -22,4 +22,5 @@ cargo build --release --locked --target "$plugin_target" --manifest-path backend
   --binary "backend/target/$plugin_target/release/codex-proxy-intelligence-check" \
   --target "$plugin_target" \
   --resource-map web=frontend/dist \
+  --resource-map licenses=backend/licenses \
   --output-dir dist

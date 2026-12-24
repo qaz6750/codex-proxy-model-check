@@ -17,7 +17,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   start: []
   stop: []
-  openBank: []
 }>()
 
 const keyId = defineModel<string | null>('keyId', { required: true })
@@ -77,9 +76,6 @@ const effortValue = computed({
       <span v-if="running" class="text-z-sm text-z-text-secondary" aria-live="polite">
         {{ waiting ? '等待后台开始（最多约 30 秒）' : `后台检测中，已完成 ${progress.done} / ${progress.total}` }}
       </span>
-      <ZButton :disabled="running" @click="emit('openBank')">
-        题库
-      </ZButton>
       <ZButton v-if="running" type="danger" variant="plain" :loading="stopping" @click="emit('stop')">
         {{ stopping ? '正在停止' : '停止' }}
       </ZButton>

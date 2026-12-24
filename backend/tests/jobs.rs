@@ -58,7 +58,7 @@ async fn submit_creates_job_from_enabled_questions() {
             )
         })
         .collect();
-    assert_eq!(order, ["a:candy", "a:q_1_1", "b:candy", "b:q_1_1"]);
+    assert_eq!(order, ["a:fingerprint-v1", "b:fingerprint-v1"]);
     assert_eq!(body["job"]["key_name"], "主 Key");
     assert_eq!(body["job"]["status"], "running");
     assert_eq!(host.state.get("jobs", "current"), Some(&body["job"]));
@@ -103,7 +103,7 @@ async fn submit_requires_enabled_key() {
 }
 
 #[tokio::test]
-async fn submit_requires_enabled_questions() {
+async fn legacy_disabled_questions_do_not_disable_fingerprinting() {
     let state = StateStore::default().with(
         "questions",
         "bank",
@@ -111,12 +111,10 @@ async fn submit_requires_enabled_questions() {
     );
     let mut host = Host::new(state);
     let response = api(&mut host, "POST", "api/jobs", Some(submit())).await;
+    assert_eq!(response.0, 200);
     assert_eq!(
-        response,
-        (
-            400,
-            json!({"error":{"code":"invalid_request","message":"题库中没有启用的题目"}})
-        )
+        response.1["job"]["tasks"][0]["question_id"],
+        "fingerprint-v1"
     );
 }
 

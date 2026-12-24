@@ -1,4 +1,4 @@
-// 默认检测模型：糖果题以 gpt-6-astra 的表现作为判断基准。
+// 默认请求模型；指纹评分不以此名称作为真实身份依据。
 export const DEFAULT_MODEL = 'gpt-6-astra'
 
 /** 优先保留仍可用的已选模型，其次 gpt-6-astra，最后取列表第一个。 */

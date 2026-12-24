@@ -3,7 +3,7 @@
 //! 题目在处理函数自身的 future 内并发推进，不另起 tokio 任务：宿主只保证驱动父调用。
 
 use crate::{
-    check::{self, CHECK_TIMEOUT, Target},
+    check::{self, ROUND_TIMEOUT, Target},
     host_calls,
     jobs::{self, Job, JobStatus, TaskResult, TaskState},
     now_ms, questions,
@@ -20,7 +20,7 @@ use std::{
 
 const CONCURRENCY: usize = 3;
 /// 剩余预算不足时本轮不再开始新题，留给下一轮继续。
-const START_MARGIN: Duration = Duration::from_secs(CHECK_TIMEOUT.as_secs() + 20);
+const START_MARGIN: Duration = Duration::from_secs(ROUND_TIMEOUT.as_secs() + 20);
 const ACCOUNT_UNAVAILABLE: &str = "账号不存在、已停用或不是 OpenAI 账号";
 const QUESTION_UNAVAILABLE: &str = "题目不存在或已停用";
 const UNSAVED: &str = "结果写入失败，未保存";
@@ -236,7 +236,7 @@ mod tests {
     #[test]
     fn stops_starting_when_budget_is_low() {
         assert!(can_start(None));
-        assert!(can_start(Some(Duration::from_secs(170))));
-        assert!(!can_start(Some(Duration::from_secs(169))));
+        assert!(can_start(Some(Duration::from_secs(490))));
+        assert!(!can_start(Some(Duration::from_secs(489))));
     }
 }

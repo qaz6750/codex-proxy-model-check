@@ -17,3 +17,6 @@ dist/
 /.vscode/
 .DS_Store
 *.swp
+
+# 下载的参考源码
+.reference/

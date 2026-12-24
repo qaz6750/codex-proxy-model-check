@@ -5,7 +5,6 @@ import { FlaskConical } from '@lucide/vue'
 import { computed, onMounted, shallowRef } from 'vue'
 import AccountTable from './components/AccountTable.vue'
 import CheckToolbar from './components/CheckToolbar.vue'
-import QuestionBankDialog from './components/QuestionBankDialog.vue'
 import ResultDetailDialog from './components/ResultDetailDialog.vue'
 import { useIntelligenceCheck } from './composables/useIntelligenceCheck'
 
@@ -19,7 +18,6 @@ const {
   loadError,
   accounts,
   keys,
-  bank,
   keyId,
   models,
   modelsLoading,
@@ -34,7 +32,6 @@ const {
   job,
 } = check
 
-const bankOpen = shallowRef(false)
 const detail = shallowRef<{ accountId: string, resultId: string } | null>(null)
 const detailUnsaved = computed(() => job.value?.tasks.some(({ result }) => result !== null && result.id === detail.value?.resultId && !result.saved) ?? false)
 const detailOpen = computed({
@@ -67,6 +64,13 @@ onMounted(check.reload)
         </ZButton>
       </div>
 
+      <div class="rounded-z bg-z-fill-quaternary p-3 text-z-sm text-z-text-secondary">
+        <h1 class="m-0 mb-1 text-z-base font-semibold text-z-text">
+          模型检测
+        </h1>
+        每个账号进行三组数字采样，通过 Dubias 参考库识别候选模型。结果为统计推测；置信度仅表示参考库内概率，不能证明模型身份。
+      </div>
+
       <CheckToolbar
         v-model:key-id="keyId"
         v-model:model="model"
@@ -81,7 +85,6 @@ onMounted(check.reload)
         :selected-count="selected.size"
         @start="check.start"
         @stop="check.stop"
-        @open-bank="bankOpen = true"
       />
 
       <AccountTable
@@ -95,7 +98,6 @@ onMounted(check.reload)
         @open="(accountId, resultId) => (detail = { accountId, resultId })"
       />
 
-      <QuestionBankDialog v-model="bankOpen" :bank="bank" @saved="check.setBank" @reload="check.reload" />
       <ResultDetailDialog
         v-if="detail"
         v-model="detailOpen"

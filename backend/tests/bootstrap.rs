@@ -114,7 +114,7 @@ async fn bootstrap_lists_enabled_openai_accounts_keys_and_bank() {
     );
     assert_eq!(body["keys"], json!([{"id":"key_1","name":"主 Key"}]));
     assert_eq!(body["questions"]["version"], json!(null));
-    assert_eq!(body["questions"]["items"][0]["id"], "candy");
+    assert_eq!(body["questions"]["items"][0]["id"], "fingerprint-v1");
     assert_eq!(body.get("job"), Some(&json!(null)));
 }
 

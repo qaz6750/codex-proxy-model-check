@@ -1,6 +1,7 @@
-//! 模型智力检测插件：按账号运行推理题并记录结果；只通过公开 SDK 与宿主通信。
+//! 模型指纹检测插件：按账号采样并识别模型；只通过公开 SDK 与宿主通信。
 
 mod check;
+mod fingerprint;
 mod host_calls;
 pub mod jobs;
 pub mod judge;

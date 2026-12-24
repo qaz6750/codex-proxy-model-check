@@ -34,9 +34,9 @@ pub(crate) fn registration() -> ManagementRegistration {
             })
             .collect(),
         pages: vec![ManagementPage {
-            id: "intelligence-check".to_owned(),
-            title: "模型智力检测".to_owned(),
-            description: Some("按账号检测模型推理是否正常".to_owned()),
+            id: "model-check".to_owned(),
+            title: "模型检测".to_owned(),
+            description: Some("通过 Dubias 数字分布指纹识别候选模型".to_owned()),
             entry: "web/index.html".to_owned(),
             icon: None,
         }],
@@ -69,5 +69,7 @@ mod tests {
             ]
         );
         assert_eq!(registration.pages[0].entry, "web/index.html");
+        assert_eq!(registration.pages[0].id, "model-check");
+        assert_eq!(registration.pages[0].title, "模型检测");
     }
 }
