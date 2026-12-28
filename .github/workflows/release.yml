@@ -50,7 +50,7 @@ jobs:
         with:
           workspaces: backend -> target
       - name: Install pinned package tool
-        run: cargo install --locked --git https://github.com/zyycn/codex-proxy-rs.git --rev 8c8618aa0f841638262262e3338c115bc075f125 codex-proxy-plugin-cli
+        run: cargo install --locked --git https://github.com/zyycn/codex-proxy-rs.git --rev e110812fe1b6726459ce709ec11e7cb4f59c9643 codex-proxy-plugin-cli
       - name: Build installable package
         run: bash scripts/package "$PLUGIN_TARGET"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

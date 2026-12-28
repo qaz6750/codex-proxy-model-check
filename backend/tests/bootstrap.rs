@@ -130,7 +130,7 @@ async fn models_route_queries_selected_key() {
                 assert_eq!(method, "host.models.list");
                 assert_eq!(
                     params,
-                    &json!({"client_key_id":"key_1","protocol":"openai","client_version":"intelligence-check/1.0.0"})
+                    &json!({"client_key_id":"key_1","protocol":"openai","client_version":concat!("intelligence-check/", env!("CARGO_PKG_VERSION"))})
                 );
                 Ok((json!({"models":["gpt-5.5"]}), Vec::new()))
             },

@@ -3,11 +3,11 @@
   "name": "intelligence-check",
   "displayName": "模型检测",
   "publisher": "shiceai",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "参照 Dubias 数字分布指纹，按账号识别候选模型、模型家族及参考库内置信度",
   "license": "Apache-2.0",
   "engines": {
-    "codex-proxy-rs": ">=3.37.0, <4.0.0"
+    "codex-proxy-rs": ">=3.70.0, <4.0.0"
   },
   "main": "bin/plugin",
   "runtime": "trustedProcess",

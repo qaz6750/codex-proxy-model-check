@@ -24,6 +24,8 @@
 
 ## 构建与验证
 
+GitHub Actions 的 `CI` 会在推送到 `main` 或提交 PR 时执行检查、编译和打包，也可在 Actions → CI → Run workflow 手动触发。成功后下载 `ci-plugin-x86_64-unknown-linux-gnu` 制品，解压后可获得安装包和 SHA-256 校验文件。CI 与发布包均使用 Ubuntu 22.04 构建，安装环境需要 glibc 2.34 及以上。
+
 需要 Rust 1.99.1、Node.js 24、pnpm（版本见 `frontend/package.json`）。
 
 ```bash
@@ -37,7 +39,16 @@ pnpm --dir frontend test
 pnpm --dir frontend build
 ```
 
-`pnpm --dir frontend dev` 启动模拟预览，不调用真实模型。安装宿主工具 `cpr-plugin` 后执行 `bash scripts/package` 打包，输出位于 `dist/`。宿主要求 `>=3.37.0, <4.0.0`，构建目标为 Linux。
+`pnpm --dir frontend dev` 启动模拟预览，不调用真实模型。宿主要求 `>=3.70.0, <4.0.0`，构建目标为 Linux。
+
+SDK 与打包工具固定到宿主 v3.70.0 的同一提交，使用 RPC 协议 9。先安装对应的 `cpr-plugin`，再构建安装包，输出位于 `dist/`：
+
+```bash
+cargo install --locked --git https://github.com/zyycn/codex-proxy-rs.git --rev e110812fe1b6726459ce709ec11e7cb4f59c9643 codex-proxy-plugin-cli
+bash scripts/package x86_64-unknown-linux-gnu
+```
+
+旧包的 `package.protocolVersion` 为 7 时，v3.70.0 会报 `package_unloadable`。请安装重新编译和打包的版本；仅修改清单中的协议号不能更新二进制的通信协议。
 
 ## 来源与许可
 
